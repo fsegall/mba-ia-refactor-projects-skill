@@ -1,13 +1,15 @@
 import smtplib
-from datetime import datetime
+from datetime import datetime, timezone
+
+import config
 
 class NotificationService:
     def __init__(self):
         self.notifications = []
         self.email_host = 'smtp.gmail.com'
         self.email_port = 587
-        self.email_user = 'taskmanager@gmail.com'
-        self.email_password = 'senha123'
+        self.email_user = config.SMTP_USER
+        self.email_password = config.SMTP_PASSWORD
 
     def send_email(self, to, subject, body):
         try:
@@ -32,7 +34,7 @@ class NotificationService:
             'type': 'task_assigned',
             'user_id': user.id,
             'task_id': task.id,
-            'timestamp': datetime.utcnow()
+            'timestamp': datetime.now(timezone.utc)
         })
 
     def notify_task_overdue(self, user, task):
