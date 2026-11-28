@@ -61,6 +61,8 @@ Análise feita antes de escrever a skill, pra entender de fato os problemas que 
 
 **Desafio real encontrado durante a construção**: o projeto 3 (`task-manager-api`) já tem pastas `routes/models/services/utils`, o que poderia fazer a skill concluir erroneamente "arquitetura já está OK" só por existirem as pastas certas. Por isso `project-analysis.md` seção 4 define explicitamente uma categoria de "falsa separação" — pastas com nome de camada que não garantem que a responsabilidade de cada camada esteja correta — e `refactoring-playbook.md` fecha com uma nota dizendo que projetos parcialmente organizados pedem ajuste pontual dentro da estrutura existente, não reestruturação completa.
 
+**Decisão explícita sobre Controllers no projeto 3**: diferente dos projetos 1 e 2 (onde criei uma camada `controllers/` separada de `routes/`), no projeto 3 mantive o padrão que já existia — Flask Blueprint com a lógica direto em `routes/*.py`, sem introduzir uma camada `controllers/` nova. Só corrigi o que estava errado dentro dela (segurança, duplicação, N+1), sem reestruturar o que já funcionava. Isso é uma decisão, não uma lacuna — o enunciado autoriza explicitamente "ajuste pontual" pra este projeto, e `routes/*.py` como Blueprint já cumpre o papel de "roteamento + fluxo da aplicação" simultaneamente, do jeito que o próprio time que montou o projeto original escolheu.
+
 ## C) Resultados
 
 ### Resumo dos relatórios de auditoria
