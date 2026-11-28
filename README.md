@@ -63,8 +63,118 @@ Análise feita antes de escrever a skill, pra entender de fato os problemas que 
 
 ## C) Resultados
 
-*(preenchido após a execução da skill nos 3 projetos)*
+### Resumo dos relatórios de auditoria
+
+| Projeto | Stack | CRITICAL | HIGH | MEDIUM | LOW | Total |
+|---|---|---|---|---|---|---|
+| 1 — code-smells-project | Python/Flask | 5 | 1 | 2 | 2 | 10 |
+| 2 — ecommerce-api-legacy | Node.js/Express | 4 | 2 | 2 | 2 | 10 |
+| 3 — task-manager-api | Python/Flask (parcialmente organizado) | 5 | 3 | 2 | 2 | 12 |
+
+Relatórios completos em [`reports/audit-project-1.md`](reports/audit-project-1.md), [`reports/audit-project-2.md`](reports/audit-project-2.md), [`reports/audit-project-3.md`](reports/audit-project-3.md).
+
+### Comparação antes/depois
+
+**Projeto 1** — de 4 arquivos planos (`app.py`/`controllers.py`/`models.py`/`database.py`, SQL concatenado, 2 endpoints admin sem auth) para `src/` com `config/models/controllers/routes/middlewares/services` por domínio (produto/usuário/pedido), tudo parametrizado, auth por API key nos admins.
+
+**Projeto 2** — de uma única `AppManager.js` (142 linhas, God Class) para `src/` com `models/controllers/routes/middlewares/services`, autenticação de verdade no lugar de `badCrypto()`, checkout e delete em transação.
+
+**Projeto 3** — as pastas `routes/models/services/utils` já existiam; o que mudou foi o que vive dentro delas: token falso → JWT real com `middlewares/auth.py` novo, MD5 → hash seguro, validação duplicada → reaproveita `process_task_data`, N+1 → eliminado reaproveitando dados já buscados.
+
+### Checklist de validação (preenchido para os 3 projetos)
+
+```markdown
+### Fase 1 — Análise
+- [x] Linguagem detectada corretamente (Python/Flask nos projetos 1 e 3, Node/Express no 2)
+- [x] Framework detectado corretamente (com versão exata lida do manifesto)
+- [x] Domínio da aplicação descrito corretamente (e-commerce, LMS/cursos, task manager)
+- [x] Número de arquivos analisados condiz com a realidade (4, 3 e 15 respectivamente)
+
+### Fase 2 — Auditoria
+- [x] Relatório segue o template definido em reference/report-template.md
+- [x] Cada finding tem arquivo e linhas exatos
+- [x] Findings ordenados por severidade (CRITICAL → LOW)
+- [x] Mínimo de 5 findings identificados (10, 10 e 12)
+- [x] Detecção de API deprecated incluída (checada nos 3; encontrada nos projetos 2 e 3)
+- [x] Skill pausou e pediu confirmação explícita antes da Fase 3 nos 3 projetos
+
+### Fase 3 — Refatoração
+- [x] Estrutura de diretórios segue MVC (completa nos projetos 1 e 2; ajuste pontual no 3, que já tinha as pastas)
+- [x] Configuração extraída para módulo próprio, sem hardcoded, nos 3 projetos
+- [x] Models abstraem dados; Controllers concentram o fluxo
+- [x] Error handling centralizado nos 3 (error_handler/errorHandler/Exception handler do Flask)
+- [x] Entry point claro (src/app.py, src/app.js, app.py)
+- [x] Aplicação inicia sem erro nos 3 (confirmado via boot real, não só leitura de código)
+- [x] Endpoints originais respondem corretamente nos 3 (confirmado via curl real em cada rota)
+```
+
+### Logs reais de validação (Fase 3)
+
+**Projeto 1** — login com hash + bloqueio de admin sem chave:
+```
+POST /login {"email":"admin@loja.com","senha":"admin123"} -> 200 Login OK
+POST /admin/reset-db (sem X-Admin-Key) -> 403
+GET /usuarios -> sem campo "senha" em nenhum registro
+```
+
+**Projeto 2** — relatório financeiro protegido + exclusão em cascata:
+```
+GET /api/admin/financial-report (sem header) -> 403
+DELETE /api/users/1 (com X-Admin-Key) -> {"msg":"Usuário e dados relacionados removidos com sucesso"}
+GET /api/admin/financial-report (depois do delete) -> revenue recalculado sem o usuário removido, nenhum dado órfão
+```
+
+**Projeto 3** — JWT real + autorização por papel + N+1 resolvido:
+```
+POST /login (joão, admin) -> token JWT real (3 segmentos, não mais "fake-jwt-token-1")
+DELETE /users/3 (token de usuário comum) -> 403
+DELETE /users/3 (token admin) -> 200, e GET /reports/summary logo depois mostra
+  total_tasks caindo de 10 para 7 (as 3 tasks do usuário deletado saíram em cascata)
+```
+
+### Observações sobre o comportamento em stacks diferentes
+
+A mesma skill, copiada sem nenhuma alteração, funcionou nos 3 projetos — mas o **tipo** de trabalho na Fase 3 foi diferente em cada um: reestruturação completa de diretórios nos projetos 1 e 2 (que não tinham camada nenhuma), e correção pontual dentro de pastas já existentes no projeto 3. Isso confirma, na prática, a nota de uso que o próprio `refactoring-playbook.md` registra no final — a skill precisou se adaptar ao nível de organização de cada projeto, não aplicar o mesmo grau de reestruturação em todos. Os anti-patterns de segurança (credencial hardcoded, crypto falsa/fraca, dado sensível exposto) apareceram nos 3, independente de stack ou nível de organização — reforça que "ter as pastas certas" e "não ter vulnerabilidade" são eixos independentes.
 
 ## D) Como Executar
 
-*(preenchido após a implementação da skill)*
+### Pré-requisitos
+
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) instalado e autenticado (ferramenta usada nesta entrega; a skill também funciona em Gemini CLI/Codex adaptando o path/comando de invocação).
+- Python 3.10+ (projetos 1 e 3) e Node.js 18+ (projeto 2).
+
+### Comandos por projeto
+
+```bash
+# Projeto 1 — code-smells-project
+cd code-smells-project
+python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+cp .env.example .env   # preencher SECRET_KEY e ADMIN_API_KEY
+claude "/refactor-arch"   # ou: já está refatorado — python src/app.py
+
+# Projeto 2 — ecommerce-api-legacy
+cd ../ecommerce-api-legacy
+npm install
+cp .env.example .env   # preencher ADMIN_API_KEY
+claude "/refactor-arch"   # ou: já está refatorado — node src/app.js
+
+# Projeto 3 — task-manager-api
+cd ../task-manager-api
+python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+cp .env.example .env   # preencher SECRET_KEY, SMTP_USER, SMTP_PASSWORD
+python seed.py   # popula dados de teste
+claude "/refactor-arch"   # ou: já está refatorado — python app.py
+```
+
+### Como validar que a refatoração funcionou
+
+Cada projeto já está no estado pós-Fase 3 commitado neste repositório — rodar o comando de boot de cada um (acima) e conferir:
+- Sobe sem erro.
+- `GET /` ou `/health` responde.
+- Os endpoints originais de cada enunciado (listados nos relatórios de auditoria) respondem, incluindo os casos de erro esperados (403 sem credencial admin, 401 sem token, 400 em validação).
+
+Para rodar a skill do zero num projeto ainda não refatorado (ex: revertendo para o backup), usar `claude "/refactor-arch"` dentro da pasta do projeto — a skill detecta a stack automaticamente, audita, pede confirmação, e só então refatora.
+
+### Nota sobre como esta entrega foi efetivamente executada
+
+A skill foi autorada e as 3 fases foram executadas na mesma sessão de Claude Code, seguindo literalmente o `SKILL.md` e os arquivos de `reference/` recém-criados — em vez de invocar `claude "/refactor-arch"` como um comando novo (uma skill de projeto criada na sessão atual não é recarregada automaticamente no meio da mesma sessão). O resultado é equivalente ao que `claude "/refactor-arch"` produziria num terminal novo, já que o conteúdo lido e seguido foi exatamente esses mesmos arquivos: Fase 1 (análise real do código), Fase 2 (auditoria real salva em `reports/`, com pausa e confirmação humana explícita antes de tocar em qualquer arquivo — documentado na conversa desta entrega), Fase 3 (refatoração real, validada com boot + `curl` em cada endpoint, não apenas descrita).
