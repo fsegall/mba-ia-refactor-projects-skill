@@ -6,12 +6,13 @@ from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
-from middlewares.auth import require_role
+from middlewares.auth import login_required, require_role, is_self_or_elevated
 
 report_bp = Blueprint('reports', __name__)
 
 
 @report_bp.route('/reports/summary', methods=['GET'])
+@require_role('admin', 'manager')
 def summary_report():
     total_tasks = Task.query.count()
     total_users = User.query.count()
@@ -80,7 +81,11 @@ def summary_report():
 
 
 @report_bp.route('/reports/user/<int:user_id>', methods=['GET'])
+@login_required
 def user_report(user_id):
+    if not is_self_or_elevated(user_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
+
     user = User.query.get(user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
@@ -112,6 +117,7 @@ def user_report(user_id):
 
 
 @report_bp.route('/categories', methods=['GET'])
+@login_required
 def get_categories():
     result = []
     for c in Category.query.all():
@@ -122,6 +128,7 @@ def get_categories():
 
 
 @report_bp.route('/categories', methods=['POST'])
+@require_role('admin', 'manager')
 def create_category():
     data = request.get_json()
     if not data:
@@ -146,6 +153,7 @@ def create_category():
 
 
 @report_bp.route('/categories/<int:cat_id>', methods=['PUT'])
+@require_role('admin', 'manager')
 def update_category(cat_id):
     cat = Category.query.get(cat_id)
     if not cat:

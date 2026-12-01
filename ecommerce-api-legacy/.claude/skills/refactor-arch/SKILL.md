@@ -40,7 +40,7 @@ Não pedir confirmação nesta fase — ela é só leitura e sempre pode rodar.
 Só executa depois da confirmação da Fase 2.
 
 1. Ler `reference/architecture-guidelines.md` e `reference/refactoring-playbook.md`.
-2. Para cada finding do relatório da Fase 2, aplicar o padrão de transformação correspondente do playbook. Se o projeto já tiver alguma separação de camadas (ex: já existe `routes/`/`models/`), ajustar dentro da estrutura existente em vez de recriar tudo do zero — ver nota de uso no final do playbook.
+2. Para cada finding do relatório da Fase 2, aplicar o padrão de transformação correspondente do playbook. Se o projeto já tiver alguma separação de camadas (ex: já existe `routes/`/`models/`), ajustar dentro da estrutura existente em vez de recriar tudo do zero — ver nota de uso no final do playbook. Quando o campo `File` de um finding listar um arquivo inteiro de rotas (ou vários), não aplicar o padrão só às 1-2 rotas citadas como exemplo na `Recommendation` — percorrer todas as rotas de cada arquivo listado e decidir, rota por rota, se a checagem se aplica (ver nota de escopo do padrão 4 no playbook).
 3. Garantir, ao final, que as 7 regras de migração de `architecture-guidelines.md` foram atendidas para os findings encontrados.
 4. **Validar que a aplicação continua funcionando**:
    - Iniciar a aplicação (comando de boot da stack real: `python app.py`, `node src/app.js`, etc.) e confirmar que inicia sem erro.

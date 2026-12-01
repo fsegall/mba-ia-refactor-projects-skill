@@ -69,6 +69,8 @@ def reset_database():
 ```
 O decorator/middleware centraliza a checagem — nenhuma rota reimplementa "ver se é admin" na mão.
 
+**Escopo da aplicação — não parar nos exemplos da recomendação**: quando o finding da Fase 2 for o anti-pattern 8 ("Autorização Ausente"), o campo `File` normalmente lista os arquivos de rota inteiros (ex: `todas as rotas em routes/user_routes.py, routes/task_routes.py, routes/report_routes.py`), e a `Recommendation` cita 1-2 exemplos ilustrativos (ex: "deletar categoria, ver relatório de outro usuário") só para dar o sabor do problema — não é a lista exaustiva do que corrigir. Aplicar o decorator apenas às rotas citadas como exemplo e deixar as demais rotas sensíveis dos mesmos arquivos sem checagem é tratar o finding como resolvido quando ele não está. Percorra cada rota de cada arquivo listado em `File` e classifique: puramente pública (login, registro) → sem checagem; ação sobre recurso de outro usuário ou dado agregado/gerencial → `require_role`; ação sobre o próprio recurso (ver/editar o próprio perfil, a própria task) → variante "dono do recurso OU role elevado" do decorator, não só `require_role`.
+
 ## 5. Criptografia Falsa → Hash Real com Salt
 
 ```python

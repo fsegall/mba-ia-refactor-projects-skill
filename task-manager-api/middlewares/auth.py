@@ -55,3 +55,13 @@ def require_role(*roles):
         return checked_view
 
     return decorator
+
+
+def is_self_or_elevated(target_user_id, *roles):
+    """True se o usuário autenticado é o dono do recurso (mesmo user_id) ou tem um dos papéis elevados.
+
+    Usado para rotas onde o próprio usuário pode agir sobre o próprio recurso (ver/editar o
+    próprio perfil, as próprias tasks), mas ver/editar o recurso de outro usuário exige papel
+    elevado — diferente de `require_role`, que bloqueia todo mundo exceto os papéis listados.
+    """
+    return g.current_user_id == target_user_id or g.current_user_role in roles

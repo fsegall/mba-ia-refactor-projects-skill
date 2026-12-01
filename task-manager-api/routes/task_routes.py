@@ -6,12 +6,14 @@ from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
+from middlewares.auth import login_required, is_self_or_elevated
 from utils.helpers import process_task_data
 
 task_bp = Blueprint('tasks', __name__)
 
 
 @task_bp.route('/tasks', methods=['GET'])
+@login_required
 def get_tasks():
     try:
         # Antes: 1 query de User + 1 de Category POR task (N+1). joinedload traz tudo numa query.
@@ -28,6 +30,7 @@ def get_tasks():
 
 
 @task_bp.route('/tasks/<int:task_id>', methods=['GET'])
+@login_required
 def get_task(task_id):
     task = Task.query.get(task_id)
     if not task:
@@ -36,6 +39,7 @@ def get_task(task_id):
 
 
 @task_bp.route('/tasks', methods=['POST'])
+@login_required
 def create_task():
     data = request.get_json()
     if not data:
@@ -71,10 +75,17 @@ def create_task():
 
 
 @task_bp.route('/tasks/<int:task_id>', methods=['PUT'])
+@login_required
 def update_task(task_id):
     task = Task.query.get(task_id)
     if not task:
         return jsonify({'error': 'Task não encontrada'}), 404
+
+    # Dona da task (user_id) pode editar a própria; task sem responsável (user_id nulo)
+    # só admin/manager pode editar.
+    owner_id = task.user_id if task.user_id is not None else -1
+    if not is_self_or_elevated(owner_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
 
     data = request.get_json()
     if not data:
@@ -107,10 +118,15 @@ def update_task(task_id):
 
 
 @task_bp.route('/tasks/<int:task_id>', methods=['DELETE'])
+@login_required
 def delete_task(task_id):
     task = Task.query.get(task_id)
     if not task:
         return jsonify({'error': 'Task não encontrada'}), 404
+
+    owner_id = task.user_id if task.user_id is not None else -1
+    if not is_self_or_elevated(owner_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
 
     try:
         db.session.delete(task)
@@ -122,6 +138,7 @@ def delete_task(task_id):
 
 
 @task_bp.route('/tasks/search', methods=['GET'])
+@login_required
 def search_tasks():
     query = request.args.get('q', '')
     status = request.args.get('status', '')
@@ -145,6 +162,7 @@ def search_tasks():
 
 
 @task_bp.route('/tasks/stats', methods=['GET'])
+@login_required
 def task_stats():
     total = Task.query.count()
     pending = Task.query.filter_by(status='pending').count()

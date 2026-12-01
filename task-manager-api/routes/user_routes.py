@@ -1,15 +1,16 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 
 from database import db
 from models.user import User
 from models.task import Task
-from middlewares.auth import gerar_token, require_role
+from middlewares.auth import gerar_token, login_required, require_role, is_self_or_elevated
 from utils.helpers import validate_email, MIN_PASSWORD_LENGTH, VALID_ROLES
 
 user_bp = Blueprint('users', __name__)
 
 
 @user_bp.route('/users', methods=['GET'])
+@require_role('admin', 'manager')
 def get_users():
     users = User.query.all()
     result = []
@@ -21,7 +22,11 @@ def get_users():
 
 
 @user_bp.route('/users/<int:user_id>', methods=['GET'])
+@login_required
 def get_user(user_id):
+    if not is_self_or_elevated(user_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
+
     user = User.query.get(user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
@@ -40,7 +45,9 @@ def create_user():
     name = data.get('name')
     email = data.get('email')
     password = data.get('password')
-    role = data.get('role', 'user')
+    # Auto-cadastro é público e sempre cria com role 'user' — um valor de 'role' enviado
+    # pelo próprio cliente é ignorado, para não permitir escalonar privilégio no registro.
+    role = 'user'
 
     if not name:
         return jsonify({'error': 'Nome é obrigatório'}), 400
@@ -54,8 +61,6 @@ def create_user():
         return jsonify({'error': f'Senha deve ter no mínimo {MIN_PASSWORD_LENGTH} caracteres'}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({'error': 'Email já cadastrado'}), 409
-    if role not in VALID_ROLES:
-        return jsonify({'error': 'Role inválido'}), 400
 
     user = User()
     user.name = name
@@ -73,7 +78,11 @@ def create_user():
 
 
 @user_bp.route('/users/<int:user_id>', methods=['PUT'])
+@login_required
 def update_user(user_id):
+    if not is_self_or_elevated(user_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
+
     user = User.query.get(user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
@@ -81,6 +90,11 @@ def update_user(user_id):
     data = request.get_json()
     if not data:
         return jsonify({'error': 'Dados inválidos'}), 400
+
+    # role/active mudam o nível de acesso do usuário — só admin pode alterar,
+    # mesmo quando o alvo é o próprio usuário autenticado (senão o usuário se promove sozinho).
+    if ('role' in data or 'active' in data) and g.current_user_role != 'admin':
+        return jsonify({'error': 'Apenas admin pode alterar role ou active'}), 403
 
     if 'name' in data:
         user.name = data['name']
@@ -134,7 +148,11 @@ def delete_user(user_id):
 
 
 @user_bp.route('/users/<int:user_id>/tasks', methods=['GET'])
+@login_required
 def get_user_tasks(user_id):
+    if not is_self_or_elevated(user_id, 'admin', 'manager'):
+        return jsonify({'error': 'Permissão insuficiente'}), 403
+
     user = User.query.get(user_id)
     if not user:
         return jsonify({'error': 'Usuário não encontrado'}), 404
